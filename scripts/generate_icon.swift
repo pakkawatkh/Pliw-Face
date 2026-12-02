@@ -246,7 +246,7 @@ func renderIcon(size: Int) -> Data? {
     ctx.strokePath()
     ctx.restoreGState()
 
-    // Geometric "P." monogram inside badge
+    // Geometric "Orbit L·i" (PW + L·i) monogram inside badge
     func mapPt(_ svgX: CGFloat, _ svgY: CGFloat) -> CGPoint {
         CGPoint(
             x: badgeRect.minX + (svgX / 64.0) * badgeSize,
@@ -254,27 +254,51 @@ func renderIcon(size: Int) -> Data? {
         )
     }
     ctx.saveGState()
-    let pPath = CGMutablePath()
-    pPath.move(to: mapPt(22.5, 45.0))
-    pPath.addLine(to: mapPt(22.5, 19.5))
-    pPath.addLine(to: mapPt(34.5, 19.5))
-    pPath.addCurve(to: mapPt(44.0, 28.2), control1: mapPt(40.2, 19.5), control2: mapPt(44.0, 23.0))
-    pPath.addCurve(to: mapPt(34.5, 36.8), control1: mapPt(44.0, 33.4), control2: mapPt(40.2, 36.8))
-    pPath.addLine(to: mapPt(22.5, 36.8))
-
-    ctx.addPath(pPath)
-    ctx.setStrokeColor(CGColor(red: 0xf5 / 255.0, green: 0xf5 / 255.0, blue: 0xf7 / 255.0, alpha: 1.0))
-    ctx.setLineWidth(max(1.2, badgeSize * (5.2 / 64.0)))
+    let accentColor = CGColor(red: 0xa1 / 255.0, green: 0xa1 / 255.0, blue: 0xa6 / 255.0, alpha: 1.0)
+    let primaryColor = CGColor(red: 0xf5 / 255.0, green: 0xf5 / 255.0, blue: 0xf7 / 255.0, alpha: 1.0)
     ctx.setLineCap(.round)
     ctx.setLineJoin(.round)
-    ctx.strokePath()
 
+    // Outer Orbit Frame: L (left-bottom arc) + i (right arc + dot)
     if size >= 32 {
-        let dotC = mapPt(43.0, 43.2)
-        let dotR = badgeSize * (3.0 / 64.0)
-        ctx.setFillColor(CGColor(red: 0xa1 / 255.0, green: 0xa1 / 255.0, blue: 0xa6 / 255.0, alpha: 1.0))
+        let center = mapPt(32.0, 32.0)
+        let orbitR = badgeSize * (21.5 / 64.0)
+        ctx.setStrokeColor(accentColor)
+        ctx.setFillColor(accentColor)
+        ctx.setLineWidth(max(1.0, badgeSize * (3.0 / 64.0)))
+        ctx.beginPath()
+        ctx.addArc(center: center, radius: orbitR, startAngle: 138 * .pi / 180, endAngle: -56 * .pi / 180, clockwise: false)
+        ctx.strokePath()
+        ctx.beginPath()
+        ctx.addArc(center: center, radius: orbitR, startAngle: 22 * .pi / 180, endAngle: -34 * .pi / 180, clockwise: true)
+        ctx.strokePath()
+        let dotC = mapPt(47.2, 16.8)
+        let dotR = badgeSize * (2.3 / 64.0)
         ctx.fillEllipse(in: CGRect(x: dotC.x - dotR, y: dotC.y - dotR, width: dotR * 2, height: dotR * 2))
     }
+
+    // Prominent Slanted PW Centerpiece
+    let pPath = CGMutablePath()
+    pPath.move(to: mapPt(18.6, 41.1))
+    pPath.addLine(to: mapPt(22.4, 22.9))
+    pPath.addLine(to: mapPt(28.8, 22.9))
+    pPath.addCurve(to: mapPt(33.6, 28.2), control1: mapPt(32.3, 22.9), control2: mapPt(34.3, 25.0))
+    pPath.addCurve(to: mapPt(26.8, 33.4), control1: mapPt(33.0, 31.5), control2: mapPt(30.3, 33.4))
+    pPath.addLine(to: mapPt(22.9, 33.4))
+
+    let wPath = CGMutablePath()
+    wPath.move(to: mapPt(31.2, 22.9))
+    wPath.addLine(to: mapPt(34.1, 41.1))
+    wPath.addLine(to: mapPt(39.0, 29.1))
+    wPath.addLine(to: mapPt(42.4, 41.1))
+    wPath.addLine(to: mapPt(46.7, 22.9))
+
+    ctx.setStrokeColor(primaryColor)
+    ctx.setLineWidth(max(1.2, badgeSize * (3.9 / 64.0)))
+    ctx.addPath(pPath)
+    ctx.strokePath()
+    ctx.addPath(wPath)
+    ctx.strokePath()
     ctx.restoreGState()
 
     guard let cgImg = ctx.makeImage() else { return nil }
