@@ -128,20 +128,22 @@ public final class StatusBarController: NSObject, NSPopoverDelegate {
         let engine = FaceUnlockEngine.shared
 
         let sessionItem = NSMenuItem(
-            title: engine.isSessionArmed ? "Lock Session" : "Arm Session with Touch ID",
+            title: engine.isSessionArmed
+                ? L10n.t("ล็อกเซสชัน", "Lock Session")
+                : L10n.t("เปิดใช้งานด้วย Touch ID", "Arm Session with Touch ID"),
             action: #selector(toggleSession),
             keyEquivalent: ""
         )
         sessionItem.target = self
         menu.addItem(sessionItem)
 
-        let setupItem = NSMenuItem(title: "Setup...", action: #selector(openSetupWindow), keyEquivalent: ",")
+        let setupItem = NSMenuItem(title: L10n.t("ตั้งค่า…", "Setup..."), action: #selector(openSetupWindow), keyEquivalent: ",")
         setupItem.target = self
         menu.addItem(setupItem)
 
         menu.addItem(.separator())
 
-        let quitItem = NSMenuItem(title: "Quit Pliw Face", action: #selector(quitApp), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: L10n.t("ออกจาก Pliw Face", "Quit Pliw Face"), action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
 

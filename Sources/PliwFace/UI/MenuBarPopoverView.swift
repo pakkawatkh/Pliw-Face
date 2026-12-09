@@ -3,6 +3,8 @@ import SwiftUI
 
 public struct MenuBarPopoverView: View {
     @ObservedObject var engine: FaceUnlockEngine = .shared
+    @ObservedObject var l10n: L10n = .shared
+    @ObservedObject var updater: UpdateChecker = .shared
     public let onOpenSetup: () -> Void
     public let onPreviewHUD: () -> Void
     public let onQuit: () -> Void
@@ -33,7 +35,7 @@ public struct MenuBarPopoverView: View {
                             Image(systemName: "exclamationmark.circle.fill")
                                 .font(.system(size: 11))
                                 .foregroundStyle(.orange)
-                            Text("Finish setup in Settings")
+                            Text(l10n.t("ตั้งค่าให้เสร็จในหน้าตั้งค่า", "Finish setup in Settings"))
                                 .font(.system(size: 11.5, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.90))
                             Spacer()
@@ -51,6 +53,27 @@ public struct MenuBarPopoverView: View {
                 }
 
                 quickControlsCard
+
+                if let updateMsg = updater.statusMessage {
+                    HStack(spacing: 6) {
+                        Text(updateMsg)
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(updater.isError ? .orange : .white.opacity(0.85))
+                            .lineLimit(1)
+                        Spacer()
+                        if updater.updateAvailable {
+                            Button(updater.isInstalling ? l10n.t("กำลังติดตั้ง…", "Installing…") : l10n.t("อัปเดต", "Update")) {
+                                updater.installLatestUpdate()
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.mini)
+                            .disabled(updater.isInstalling)
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 7).fill(.white.opacity(0.06)))
+                }
 
                 if let toast = engine.toastMessage {
                     toastStrip(message: toast, isError: engine.isToastError)
@@ -114,15 +137,15 @@ public struct MenuBarPopoverView: View {
         let bgColor: Color
 
         if engine.isReadyForLockScreenUnlock {
-            label = "ARMED"
+            label = l10n.t("พร้อมใช้งาน", "ARMED")
             dotColor = Color(red: 0.30, green: 0.94, blue: 0.80)
             bgColor = Color.teal.opacity(0.22)
         } else if engine.isSessionArmed {
-            label = "SETUP"
+            label = l10n.t("รอตั้งค่า", "SETUP")
             dotColor = .orange
             bgColor = Color.orange.opacity(0.18)
         } else {
-            label = "LOCKED"
+            label = l10n.t("ล็อกอยู่", "LOCKED")
             dotColor = .white.opacity(0.40)
             bgColor = .white.opacity(0.08)
         }
@@ -152,7 +175,7 @@ public struct MenuBarPopoverView: View {
             HStack(spacing: 8) {
                 Image(systemName: engine.isSessionArmed ? "lock.open.fill" : "touchid")
                     .font(.system(size: 13.5, weight: .semibold))
-                Text(engine.isSessionArmed ? "Lock Session" : "Arm Session with Touch ID")
+                Text(engine.isSessionArmed ? l10n.t("ล็อกเซสชัน", "Lock Session") : l10n.t("เปิดใช้งานด้วย Touch ID", "Arm Session with Touch ID"))
                     .font(.system(size: 12.5, weight: .semibold))
             }
             .foregroundStyle(.white)
@@ -188,7 +211,7 @@ public struct MenuBarPopoverView: View {
     private var quickControlsCard: some View {
         VStack(spacing: 8) {
             HStack {
-                Text("Face Unlock")
+                Text(l10n.t("ปลดล็อกด้วยใบหน้า", "Face Unlock"))
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.white.opacity(0.82))
                 Spacer()
@@ -206,7 +229,7 @@ public struct MenuBarPopoverView: View {
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.white.opacity(0.82))
                 Spacer()
-                Button("Preview") {
+                Button(l10n.t("ตัวอย่าง", "Preview")) {
                     onPreviewHUD()
                 }
                 .buttonStyle(.plain)
@@ -224,7 +247,7 @@ public struct MenuBarPopoverView: View {
             }
 
             HStack(spacing: 4) {
-                Text("Liveness")
+                Text(l10n.t("ป้องกันปลอมแปลง", "Liveness"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.white.opacity(0.60))
                 Spacer()
@@ -268,26 +291,52 @@ public struct MenuBarPopoverView: View {
     }
 
     private var footerRow: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             Button(action: onOpenSetup) {
                 HStack(spacing: 5) {
                     Image(systemName: "slider.horizontal.3")
                         .font(.system(size: 10.5, weight: .semibold))
-                    Text("Setup")
+                    Text(l10n.t("ตั้งค่า", "Setup"))
                         .font(.system(size: 11, weight: .semibold))
                 }
                 .foregroundStyle(.white.opacity(0.88))
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 9)
                 .padding(.vertical, 5)
                 .background(.white.opacity(0.09))
                 .clipShape(RoundedRectangle(cornerRadius: 6.5))
             }
             .buttonStyle(.plain)
 
+            Button(action: { updater.checkForUpdates() }) {
+                Image(systemName: updater.isChecking ? "arrow.triangle.2.circlepath" : "arrow.down.circle")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(updater.updateAvailable ? Color(red: 0.30, green: 0.92, blue: 0.80) : .white.opacity(0.75))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 5)
+                    .background(.white.opacity(0.07))
+                    .clipShape(RoundedRectangle(cornerRadius: 6.5))
+            }
+            .buttonStyle(.plain)
+            .help(l10n.t("ตรวจหาอัปเดต", "Check for Updates"))
+
+            Button(action: {
+                l10n.language = (l10n.language == .en) ? .th : .en
+            }) {
+                Text(l10n.language.shortLabel)
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.82))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 5)
+                    .background(.white.opacity(0.07))
+                    .clipShape(RoundedRectangle(cornerRadius: 6.5))
+            }
+            .buttonStyle(.plain)
+            .help(l10n.t("สลับภาษา (ไทย/EN)", "Switch Language (EN/TH)"))
+
             Spacer()
 
             Button(action: onQuit) {
-                Text("Quit")
+                Text(l10n.t("ออก", "Quit"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.white.opacity(0.58))
                     .padding(.horizontal, 8)

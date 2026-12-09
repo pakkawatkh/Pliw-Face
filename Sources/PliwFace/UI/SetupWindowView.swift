@@ -9,6 +9,15 @@ public enum SetupTab: String, CaseIterable, Identifiable {
 
     public var id: String { rawValue }
 
+    @MainActor
+    public var localizedTitle: String {
+        switch self {
+        case .faceID: return "Face ID"
+        case .triggers: return L10n.t("Notch & ทริกเกอร์", "Notch")
+        case .security: return L10n.t("ความปลอดภัย", "Security")
+        }
+    }
+
     public var iconName: String {
         switch self {
         case .faceID: return "faceid"
@@ -20,6 +29,8 @@ public enum SetupTab: String, CaseIterable, Identifiable {
 
 public struct SetupWindowView: View {
     @ObservedObject var engine: FaceUnlockEngine = .shared
+    @ObservedObject var l10n: L10n = .shared
+    @ObservedObject var updater: UpdateChecker = .shared
 
     public let onPreviewUnlockHUD: () -> Void
     public let onPreviewFailureHUD: () -> Void
@@ -101,7 +112,7 @@ public struct SetupWindowView: View {
                     Text("Pliw Face")
                         .font(.system(size: 13.5, weight: .bold))
                         .foregroundStyle(.white)
-                    Text("v1.0.0")
+                    Text("v\(updater.currentVersion)")
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.45))
                 }
@@ -119,7 +130,7 @@ public struct SetupWindowView: View {
                                 .foregroundStyle(selectedTab == tab ? .white : .white.opacity(0.60))
                                 .frame(width: 18)
 
-                            Text(tab.rawValue)
+                            Text(tab.localizedTitle)
                                 .font(.system(size: 12.5, weight: selectedTab == tab ? .semibold : .medium))
                                 .foregroundStyle(selectedTab == tab ? .white : .white.opacity(0.76))
 
@@ -141,17 +152,61 @@ public struct SetupWindowView: View {
 
             Spacer()
 
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(engine.isReadyForLockScreenUnlock ? Self.iosGreen : .orange)
-                    .frame(width: 7, height: 7)
-                Text(engine.isReadyForLockScreenUnlock ? "Ready to Unlock" : "Setup Incomplete")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
+            VStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    ForEach(AppLanguage.allCases) { lang in
+                        Button(lang.shortLabel) {
+                            l10n.language = lang
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 10.5, weight: l10n.language == lang ? .bold : .medium))
+                        .foregroundStyle(l10n.language == lang ? .white : .white.opacity(0.55))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                        .background(l10n.language == lang ? Self.iosTeal.opacity(0.7) : .white.opacity(0.06))
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    }
+                }
+
+                Button(action: {
+                    if updater.updateAvailable {
+                        updater.installLatestUpdate()
+                    } else {
+                        updater.checkForUpdates()
+                    }
+                }) {
+                    HStack(spacing: 5) {
+                        Image(systemName: updater.updateAvailable ? "arrow.down.circle.fill" : "arrow.triangle.2.circlepath")
+                            .font(.system(size: 10.5))
+                        Text(
+                            updater.isInstalling ? l10n.t("กำลังติดตั้ง…", "Installing…") :
+                            updater.updateAvailable ? l10n.t("อัปเดต v\(updater.latestInfo?.latestVersion ?? "")", "Update v\(updater.latestInfo?.latestVersion ?? "")") :
+                            updater.isChecking ? l10n.t("กำลังตรวจ…", "Checking…") :
+                            l10n.t("ตรวจหาอัปเดต", "Check Updates")
+                        )
+                        .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .foregroundStyle(.white.opacity(0.88))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .background(updater.updateAvailable ? Self.iosGreen.opacity(0.35) : .white.opacity(0.06))
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(updater.isChecking || updater.isInstalling)
+
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(engine.isReadyForLockScreenUnlock ? Self.iosGreen : .orange)
+                        .frame(width: 7, height: 7)
+                    Text(engine.isReadyForLockScreenUnlock ? l10n.t("พร้อมปลดล็อก", "Ready to Unlock") : l10n.t("ยังตั้งค่าไม่ครบ", "Setup Incomplete"))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.04)))
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.04)))
             .padding(12)
         }
         .frame(width: 182)
@@ -162,7 +217,7 @@ public struct SetupWindowView: View {
 
     private var detailPane: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(selectedTab.rawValue)
+            Text(selectedTab.localizedTitle)
                 .font(.system(size: 18, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.top, 26)
@@ -201,18 +256,18 @@ public struct SetupWindowView: View {
                     .background((engine.isSessionArmed ? Self.iosGreen : Color.orange).opacity(0.14))
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
-                Text(engine.isSessionArmed ? "Session Armed" : "Touch ID Required")
+                Text(engine.isSessionArmed ? l10n.t("เซสชันพร้อมใช้งาน", "Session Armed") : l10n.t("ต้องยืนยันด้วย Touch ID", "Touch ID Required"))
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(.white)
 
                 Spacer()
 
                 if engine.isSessionArmed {
-                    Button("Lock") { engine.disarmSession() }
+                    Button(l10n.t("ล็อก", "Lock")) { engine.disarmSession() }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                 } else {
-                    Button("Arm Session") { engine.armSession() }
+                    Button(l10n.t("เปิดใช้งาน", "Arm Session")) { engine.armSession() }
                         .buttonStyle(.borderedProminent)
                         .tint(Self.iosGreen)
                         .controlSize(.small)
@@ -331,7 +386,7 @@ public struct SetupWindowView: View {
                 }
 
                 HStack(spacing: 10) {
-                    TextField("Identity Name", text: $newIdentityName)
+                    TextField(l10n.t("ชื่อใบหน้า", "Identity Name"), text: $newIdentityName)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12))
                         .foregroundStyle(.white)
@@ -342,12 +397,12 @@ public struct SetupWindowView: View {
                         .overlay(RoundedRectangle(cornerRadius: 7).stroke(.white.opacity(0.11), lineWidth: 1))
 
                     if case .enrollment = engine.runMode {
-                        Button("Cancel") { engine.stopAnyActiveScan() }
+                        Button(l10n.t("ยกเลิก", "Cancel")) { engine.stopAnyActiveScan() }
                             .buttonStyle(.borderedProminent)
                             .tint(.red)
                     } else {
                         Button(action: { engine.startEnrollment(name: newIdentityName) }) {
-                            Label("Set Up Face ID", systemImage: "plus.viewfinder")
+                            Label(l10n.t("ลงทะเบียนใบหน้า", "Set Up Face ID"), systemImage: "plus.viewfinder")
                                 .font(.system(size: 12, weight: .semibold))
                         }
                         .buttonStyle(.borderedProminent)
@@ -360,14 +415,14 @@ public struct SetupWindowView: View {
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.white.opacity(0.08), lineWidth: 1))
 
             // Enrolled Identities
-            settingsGroup(title: "Enrolled Faces") {
+            settingsGroup(title: l10n.t("ใบหน้าที่ลงทะเบียนแล้ว", "Enrolled Faces")) {
                 if !engine.isSessionArmed {
-                    Text("Arm session above to view or manage enrolled faces.")
+                    Text(l10n.t("เปิดใช้งานเซสชันด้านบนเพื่อดูหรือจัดการใบหน้า", "Arm session above to view or manage enrolled faces."))
                         .font(.system(size: 11.5))
                         .foregroundStyle(.white.opacity(0.48))
                         .padding(.vertical, 4)
                 } else if engine.identities.isEmpty {
-                    Text("No faces enrolled yet. Click \"Set Up Face ID\" above.")
+                    Text(l10n.t("ยังไม่มีใบหน้าที่ลงทะเบียน กด \"ลงทะเบียนใบหน้า\" ด้านบน", "No faces enrolled yet. Click \"Set Up Face ID\" above."))
                         .font(.system(size: 11.5))
                         .foregroundStyle(.white.opacity(0.48))
                         .padding(.vertical, 4)
@@ -411,16 +466,16 @@ public struct SetupWindowView: View {
 
     private var triggersTab: some View {
         VStack(alignment: .leading, spacing: 16) {
-            settingsGroup(title: "Dynamic Island / Notch HUD") {
+            settingsGroup(title: l10n.t("แอนิเมชัน Dynamic Island / Notch HUD", "Dynamic Island / Notch HUD")) {
                 toggleRow(
-                    title: "Show Notch HUD Animation",
+                    title: l10n.t("แสดงแอนิเมชัน Notch HUD", "Show Notch HUD Animation"),
                     isOn: $engine.settings.showNotchHUD
                 )
 
                 Divider().background(.white.opacity(0.07))
 
                 HStack {
-                    Text("HUD Style")
+                    Text(l10n.t("รูปแบบ HUD", "HUD Style"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.88))
                     Spacer()
@@ -436,23 +491,23 @@ public struct SetupWindowView: View {
                 Divider().background(.white.opacity(0.07))
 
                 HStack {
-                    Text("Preview Animation")
+                    Text(l10n.t("ทดสอบแอนิเมชัน", "Preview Animation"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.88))
                     Spacer()
-                    Button("Preview Unlock") { onPreviewUnlockHUD() }
+                    Button(l10n.t("ตัวอย่างปลดล็อก", "Preview Unlock")) { onPreviewUnlockHUD() }
                         .buttonStyle(.borderedProminent)
                         .tint(Self.iosGreen)
                         .controlSize(.small)
-                    Button("Preview Retry") { onPreviewFailureHUD() }
+                    Button(l10n.t("ตัวอย่างไม่ผ่าน", "Preview Retry")) { onPreviewFailureHUD() }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                 }
             }
 
-            settingsGroup(title: "Startup & Lock Screen Triggers") {
+            settingsGroup(title: l10n.t("การเริ่มทำงานและทริกเกอร์หน้าจอล็อก", "Startup & Lock Screen Triggers")) {
                 toggleRow(
-                    title: "Launch at Login",
+                    title: l10n.t("เปิดอัตโนมัติเมื่อเข้าสู่ระบบ", "Launch at Login"),
                     isOn: Binding(
                         get: { launchAtLogin },
                         set: { enabled in
@@ -473,17 +528,17 @@ public struct SetupWindowView: View {
                 )
                 Divider().background(.white.opacity(0.07))
                 toggleRow(
-                    title: "Unlock on Wake from Sleep",
+                    title: l10n.t("ปลดล็อกเมื่อปลุกเครื่องจาก Sleep", "Unlock on Wake from Sleep"),
                     isOn: $engine.settings.unlockOnWake
                 )
                 Divider().background(.white.opacity(0.07))
                 toggleRow(
-                    title: "Hover or Click Notch to Rescan",
+                    title: l10n.t("วางเมาส์หรือคลิก Notch เพื่อสแกนใหม่", "Hover or Click Notch to Rescan"),
                     isOn: $engine.settings.unlockOnNotchHover
                 )
                 Divider().background(.white.opacity(0.07))
                 HStack {
-                    Text("Scan Timeout: \(String(format: "%.1fs", engine.settings.scanTimeoutSeconds))")
+                    Text("\(l10n.t("หมดเวลาสแกน", "Scan Timeout")): \(String(format: "%.1fs", engine.settings.scanTimeoutSeconds))")
                         .font(.system(size: 12, weight: .medium, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.88))
                     Spacer()
@@ -498,32 +553,32 @@ public struct SetupWindowView: View {
 
     private var securityTab: some View {
         VStack(alignment: .leading, spacing: 16) {
-            settingsGroup(title: "macOS Permissions") {
+            settingsGroup(title: l10n.t("สิทธิ์ macOS", "macOS Permissions")) {
                 permissionRow(
-                    title: "Camera",
+                    title: l10n.t("กล้อง (Camera)", "Camera"),
                     granted: engine.cameraAccess.isAuthorized,
-                    buttonTitle: "Grant",
+                    buttonTitle: l10n.t("อนุญาต", "Grant"),
                     action: { engine.requestCameraPermission() }
                 )
                 Divider().background(.white.opacity(0.07))
                 permissionRow(
-                    title: "Accessibility",
+                    title: l10n.t("การช่วยการเข้าถึง (Accessibility)", "Accessibility"),
                     granted: engine.accessibilityTrusted,
-                    buttonTitle: "Open Settings",
+                    buttonTitle: l10n.t("เปิดการตั้งค่า", "Open Settings"),
                     action: { engine.requestAccessibilityPermission() }
                 )
                 Divider().background(.white.opacity(0.07))
                 permissionRow(
-                    title: "Keychain Auto-Fill Access",
+                    title: l10n.t("สิทธิ์ Keychain Auto-Fill", "Keychain Auto-Fill Access"),
                     granted: engine.isKeychainUnlockVerified,
-                    buttonTitle: "Authorize & Test",
+                    buttonTitle: l10n.t("อนุญาตและทดสอบ", "Authorize & Test"),
                     action: { engine.verifyAndAuthorizeKeychainAccess() }
                 )
             }
 
-            settingsGroup(title: "Mac Login Password") {
+            settingsGroup(title: l10n.t("รหัสผ่านเข้าเครื่อง Mac", "Mac Login Password")) {
                 HStack(spacing: 8) {
-                    SecureField("Mac login password", text: $passwordInput)
+                    SecureField(l10n.t("รหัสผ่านเข้าเครื่อง Mac", "Mac login password"), text: $passwordInput)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12))
                         .foregroundStyle(.white)
@@ -532,7 +587,7 @@ public struct SetupWindowView: View {
                         .background(.white.opacity(0.07))
                         .clipShape(RoundedRectangle(cornerRadius: 7))
 
-                    Button(engine.hasStoredPassword ? "Update" : "Save") {
+                    Button(engine.hasStoredPassword ? l10n.t("อัปเดต", "Update") : l10n.t("บันทึก", "Save")) {
                         let value = passwordInput
                         passwordInput = ""
                         engine.saveMacPassword(value)
@@ -543,16 +598,16 @@ public struct SetupWindowView: View {
                 }
             }
 
-            settingsGroup(title: "Anti-Spoofing & Session") {
+            settingsGroup(title: l10n.t("ป้องกันการปลอมแปลงและเซสชัน", "Anti-Spoofing & Session")) {
                 toggleRow(
-                    title: "Auto-Arm Session on Launch",
+                    title: l10n.t("เปิดเซสชันอัตโนมัติเมื่อเปิดแอป", "Auto-Arm Session on Launch"),
                     isOn: $engine.settings.autoArmOnLaunch
                 )
 
                 Divider().background(.white.opacity(0.07))
 
                 HStack {
-                    Text("Liveness Protection")
+                    Text(l10n.t("ระดับการตรวจ Liveness", "Liveness Protection"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.88))
                     Spacer()
@@ -568,7 +623,7 @@ public struct SetupWindowView: View {
                 Divider().background(.white.opacity(0.07))
 
                 HStack {
-                    Text("Auto-Lock Touch ID Session")
+                    Text(l10n.t("ล็อกเซสชันอัตโนมัติ", "Auto-Lock Touch ID Session"))
                         .font(.system(size: 12))
                         .foregroundStyle(.white.opacity(0.84))
                     Spacer()
@@ -584,7 +639,7 @@ public struct SetupWindowView: View {
                 Divider().background(.white.opacity(0.07))
 
                 HStack {
-                    Text("Match Threshold: \(String(format: "%.2f", engine.settings.similarityThreshold))")
+                    Text("\(l10n.t("เกณฑ์ความแม่นยำ", "Match Threshold")): \(String(format: "%.2f", engine.settings.similarityThreshold))")
                         .font(.system(size: 11.5, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.82))
                     Spacer()
@@ -596,7 +651,7 @@ public struct SetupWindowView: View {
             HStack {
                 Spacer()
                 Button(role: .destructive, action: { engine.deleteStoredCredentialsAndFaces() }) {
-                    Text("Wipe All Stored Credentials & Faces")
+                    Text(l10n.t("ล้างข้อมูลรหัสผ่านและใบหน้าทั้งหมด", "Wipe All Stored Credentials & Faces"))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.red.opacity(0.88))
                 }
@@ -637,7 +692,7 @@ public struct SetupWindowView: View {
                 .foregroundStyle(.white)
             Spacer()
             if granted {
-                Label("Granted", systemImage: "checkmark.circle.fill")
+                Label(l10n.t("อนุญาตแล้ว", "Granted"), systemImage: "checkmark.circle.fill")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Self.iosGreen)
             } else {

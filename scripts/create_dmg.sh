@@ -29,7 +29,10 @@ if [ -d "${PORTAL_OUT_DIR}" ]; then
     echo "📦 Syncing DMG and ZIP to ${PORTAL_OUT_DIR}..."
     cp -f "${DMG_OUTPUT}" "${PORTAL_OUT_DIR}/pliw-face-Installer.dmg"
     cp -f "${ZIP_OUTPUT}" "${PORTAL_OUT_DIR}/pliw-face.zip"
+    rm -rf "${PROJECT_DIR}/Pliw Face.app" "${DMG_OUTPUT}" "${ZIP_OUTPUT}"
+    echo "🎉 DMG and ZIP synced to portal and local build artifacts cleaned!"
+    ls -lh "${PORTAL_OUT_DIR}/pliw-face-Installer.dmg" "${PORTAL_OUT_DIR}/pliw-face.zip"
+else
+    echo "🎉 DMG and ZIP packages created!"
+    ls -lh "${DMG_OUTPUT}" "${ZIP_OUTPUT}"
 fi
-
-echo "🎉 DMG and ZIP packages created!"
-ls -lh "${DMG_OUTPUT}" "${ZIP_OUTPUT}"
